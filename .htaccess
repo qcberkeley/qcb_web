@@ -42,6 +42,7 @@ RewriteRule ^(.+?)\.+/?$ /$1 [R=301,L]
 
 # 301 Redirect /events or /events/ to /#events
 RewriteRule ^events/?$ /#events [R=301,NE,L]
+RewriteRule ^golden-gate(?:\.html)?/?$ /events/golden-gate [R=301,NC,L]
 
 # 301 Redirect asset subdirectories to their respective parent pages
 RewriteRule ^courseware/?$ /education#library [R=301,NE,L]
@@ -49,12 +50,16 @@ RewriteRule ^syllabi/?$ /education#library [R=301,NE,L]
 RewriteRule ^QUOR/?$ /research [R=301,NE,L]
 
 # 301 Redirect index.html to root /
-RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/+index\.html[\s?] [NC]
-RewriteRule ^index\.html$ / [R=301,L]
+RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/+index\.html/?[\s?] [NC]
+RewriteRule ^index\.html/?$ / [R=301,L]
 
 # 301 Redirect any incoming request with .html to its extensionless URL
-RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/+(.+?)\.html[\s?] [NC]
+RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/+([^?\s]+?)\.html/?[\s?] [NC]
 RewriteRule ^ /%1 [R=301,L]
+
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+RewriteRule ^(.+?)(?:\.html)?/+$ /$1 [R=301,L]
 
 # Internally resolve extensionless requests to .html files if they exist
 RewriteCond %{REQUEST_FILENAME} !-d
