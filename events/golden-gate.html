@@ -32,7 +32,6 @@
     --display: "Red Hat Display", system-ui, sans-serif;
     --text: "Red Hat Text", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-    --nav: 64px;
     --gutter: clamp(22px, 5vw, 80px);
     --col: 34rem;
   }
@@ -54,20 +53,7 @@
   h1, h2, h3, p, dl, dd { margin: 0; }
   a { color: inherit; }
   :focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
-  :where(a, summary, button) { scroll-margin-block-start: calc(var(--nav) + 16px); }
-
-  .skip-link {
-    position: absolute;
-    left: 12px;
-    top: -60px;
-    z-index: 60;
-    padding: 10px 14px;
-    background: var(--ink);
-    color: var(--bg);
-    font: 500 14px/1 var(--text);
-    text-decoration: none;
-  }
-  .skip-link:focus { top: 12px; }
+  :where(a, summary, button) { scroll-margin-block-start: 16px; }
 
   /* ── The stage: one fixed canvas; [data-form] slots say where atoms gather ── */
   #atom-stage {
@@ -78,14 +64,47 @@
     height: 100%;
     pointer-events: none;
   }
-  main, .site-footer { position: relative; z-index: 1; }
+  main { position: relative; z-index: 1; }
+  .masthead {
+    position: absolute;
+    top: 0;
+    left: var(--gutter);
+    z-index: 2;
+    height: 104px;
+    display: flex;
+    align-items: center;
+    mix-blend-mode: screen;
+  }
+  .masthead img { height: 88px; width: auto; filter: brightness(1.3) saturate(1.15); }
+  @media (max-width: 767px) {
+    .masthead { height: 88px; }
+    .masthead img { height: 72px; }
+  }
   .hero, .section { position: relative; }
   .slot { pointer-events: none; }
   .slot img { width: 100%; height: 100%; object-fit: contain; }
+  .caption {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    width: min(100% - 2 * var(--gutter), 27rem);
+    margin: 22px auto 0;
+    font: 400 11px/1.6 var(--mono);
+    letter-spacing: .02em;
+    text-align: center;
+    color: var(--muted);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: auto;
+  }
+  .caption a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .caption a:hover, .caption a:focus-visible { text-decoration-color: currentColor; }
   @media (max-width: 1023px) {
     .slot { position: relative; }
   }
-  .divider { height: 27svh; }
+  .divider { position: relative; height: 27svh; }
+  .divider[data-form="circuit"] { margin-bottom: 72px; }
   @media (min-width: 1024px) {
     .slot {
       position: absolute;
@@ -150,6 +169,7 @@
       margin: 0 var(--gutter) 40px;
     }
     .hero .slot { height: min(68vw, 35svh); margin: 0 3vw 14px; }
+    #overview .slot { margin-bottom: 112px; }
     .divider { height: 20svh; }
   }
 
@@ -168,10 +188,10 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: calc(var(--nav) + 10px) 0 28px;
+    padding: 96px 0 28px;
   }
   @media (min-width: 1024px) {
-    .hero { padding: calc(var(--nav) + 40px) 0 92px; }
+    .hero { padding: 120px 0 92px; }
     .hero .col { width: min(39vw, 43rem); }
   }
   .hero h1 {
@@ -286,7 +306,7 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
-      padding: calc(var(--nav) + 4svh) 0 5svh;
+      padding: calc(104px + 2svh) 0 5svh;
     }
     .layout-stack { justify-content: start; padding-top: 13svh; }
   }
@@ -402,10 +422,25 @@
   }
 
   /* FAQ */
+  #faq .slot { height: min(17svh, 34vw); }
+  #faq .col { width: min(48rem, 100% - 2 * var(--gutter)); }
+  #faq .actions { justify-content: center; }
+  @media (max-width: 1023px) {
+    #faq {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 100svh;
+      padding: 72px 0;
+    }
+    #faq .slot { margin-bottom: 24px; }
+    #faq h2 { text-align: center; }
+  }
   .faq { margin-top: 32px; }
   .faq details { border-top: 1px solid var(--line); }
   .faq details:last-child { border-bottom: 1px solid var(--line); }
   .faq summary {
+    padding-block: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -438,417 +473,12 @@
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
-
-  /* ── Site-wide Navbar (site-wide parity) ──────────────────────── */
-  #main-nav {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    z-index: 50;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    transition: background-color 0.3s, border-color 0.3s;
-  }
-  #main-nav .hidden { display: none; }
-  #main-nav .nav-inner {
-    margin-inline: auto;
-    padding-inline: var(--gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 64px;
-  }
-  #main-nav .nav-brand {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
-  #nav-toggle {
-    min-width: 44px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.72);
-    cursor: pointer;
-    transition: color 0.2s;
-  }
-  #nav-toggle:hover,
-  #nav-toggle:focus-visible { color: #ffffff; }
-  #nav-toggle svg { width: 24px; height: 24px; }
-  #main-nav .nav-links {
-    display: none;
-    align-items: center;
-    gap: 1.75rem;
-    font-family: var(--mono);
-    font-size: 13px;
-    line-height: 1.25rem;
-    color: rgba(255, 255, 255, 0.68);
-  }
-  @media (min-width: 768px) and (max-width: 920px) {
-    #main-nav .nav-links { gap: 1rem; font-size: 12px; }
-  }
-  @media (min-width: 768px) {
-    #nav-toggle { display: none; }
-    #main-nav .nav-links { display: flex; }
-  }
-  #main-nav .nav-link {
-    color: rgba(255, 255, 255, 0.68);
-    transition: color 0.2s;
-    position: relative;
-    display: block;
-    padding-top: 1.25rem;
-    padding-bottom: 1.25rem;
-    white-space: nowrap;
-    text-decoration: none;
-  }
-  #main-nav .nav-link::after {
-    content: '';
-    position: absolute;
-    bottom: 14px;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    background: #858585;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #main-nav .nav-link:hover,
-  #main-nav .nav-link:focus-visible,
-  #main-nav .nav-link.is-current,
-  #main-nav .nav-dropdown:hover > .nav-link,
-  #main-nav .nav-dropdown:focus-within > .nav-link {
-    color: #ffffff;
-    text-decoration: none;
-  }
-  #main-nav .nav-link:hover::after,
-  #main-nav .nav-link:focus-visible::after,
-  #main-nav .nav-dropdown:hover > .nav-link::after,
-  #main-nav .nav-dropdown:focus-within > .nav-link::after {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-  #main-nav .nav-dropdown { position: relative; }
-  #main-nav .nav-dropdown-menu {
-    display: block;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    background-color: rgba(6, 6, 14, 0.95);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    min-width: 170px;
-    z-index: 100;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(8px);
-    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-                visibility 0.25s;
-    pointer-events: none;
-    border-radius: 4px;
-    padding: 6px 0;
-    box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.7);
-  }
-  #main-nav .nav-dropdown:hover .nav-dropdown-menu,
-  #main-nav .nav-dropdown:focus-within .nav-dropdown-menu {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-    pointer-events: auto;
-  }
-  #main-nav .dropdown-item {
-    display: block;
-    padding: 8px 18px;
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 13px;
-    white-space: nowrap;
-    transition: color 0.2s, background-color 0.2s;
-    text-decoration: none;
-  }
-  #main-nav .dropdown-item:hover,
-  #main-nav .dropdown-item:focus-visible {
-    color: #858585;
-    background-color: rgba(255, 255, 255, 0.03);
-    text-decoration: none;
-  }
-  #main-nav .btn-nav {
-    font-family: var(--mono);
-    display: inline-block;
-    padding: 6px 16px;
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    text-decoration: none;
-    background-color: transparent;
-    color: #ffffff;
-    border: 1px solid #858585;
-    border-radius: 2px;
-    position: relative;
-    overflow: hidden;
-    z-index: 1;
-    transition: border-color 0.3s, color 0.3s, transform 0.2s, box-shadow 0.3s;
-  }
-  #main-nav .btn-nav::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--ink);
-    z-index: -1;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #main-nav .btn-nav:hover,
-  #main-nav .btn-nav:focus-visible {
-    border-color: transparent;
-    text-decoration: none;
-    color: var(--bg);
-  }
-  #main-nav .btn-nav:hover::before,
-  #main-nav .btn-nav:focus-visible::before {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-  #mobile-menu {
-    background: #000000;
-    border-top: 1px solid #1f2937;
-    max-height: calc(100dvh - var(--nav));
-    overflow-y: auto;
-  }
-  @media (min-width: 768px) {
-    #mobile-menu { display: none !important; }
-  }
-  #mobile-menu ul {
-    font-family: var(--mono);
-    font-size: 14px;
-    line-height: 1.25rem;
-    color: rgba(255, 255, 255, 0.68);
-    padding: 1.25rem 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  #mobile-menu a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: inherit;
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-  #mobile-menu a:hover,
-  #mobile-menu a:focus-visible,
-  #mobile-menu a.is-current { color: #ffffff; }
-  #mobile-menu .mobile-join {
-    margin-top: 0.25rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid #1f2937;
-  }
-  #mobile-menu .mobile-join a {
-    color: #ffffff;
-    font-weight: 600;
-  }
-  #mobile-menu .mobile-join a:hover,
-  #mobile-menu .mobile-join a:focus-visible { color: #d1d5db; }
-
-  /* ── Site-wide Footer (site-wide parity) ──────────────────────── */
-  footer.site-footer {
-    background: var(--bg);
-    border-top: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: #848b98;
-  }
-  .site-footer__inner {
-    margin-inline: auto;
-    padding: 2.5rem var(--gutter);
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-  @media (min-width: 640px) {
-    .site-footer__inner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  .site-footer__title {
-    color: #ffffff;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-  }
-  .site-footer__link {
-    color: inherit;
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-  .site-footer__link:hover,
-  .site-footer__link:focus-visible { color: #ffffff; }
-  .site-footer__legal {
-    text-align: center;
-    font-size: 0.75rem;
-    line-height: 1.45;
-    color: #848b98;
-  }
-  .site-footer__copy { margin-bottom: 0.5rem; }
-  .site-footer a { overflow-wrap: anywhere; }
-  .site-footer__meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-  }
-  @media (min-width: 640px) {
-    .site-footer__meta { align-items: flex-end; }
-  }
-  .site-footer__socials {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-  }
-  .site-footer__socials a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: inherit;
-    transition: color 0.2s;
-  }
-  .site-footer__socials a:hover,
-  .site-footer__socials a:focus-visible { color: #ffffff; }
-  @media (max-width: 639px) {
-    .site-footer__legal { text-align: left; }
-    .site-footer__link,
-    .site-footer__ocf {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-    }
-    .site-footer__socials { gap: 0.5rem; }
-    .site-footer__socials a {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 8px;
-    }
-  }
 </style>
 </head>
 <body>
-<nav id="main-nav" aria-label="Main">
-  <div class="nav-inner">
-    <a class="skip-link" href="#top">Skip to content</a>
-    <a href="/" class="nav-brand">
-      <img src="/images/golden-gate/logo-160.webp" alt="QC@B" width="160" height="80" style="height:36px;width:auto;">
-    </a>
-
-    <button id="nav-toggle" type="button" aria-controls="mobile-menu" aria-expanded="false" aria-label="Toggle menu">
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path id="nav-icon-open" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-        <path id="nav-icon-close" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-      </svg>
-    </button>
-
-    <ul class="nav-links">
-      <li class="nav-dropdown">
-        <a href="/" class="nav-link">Home</a>
-        <ul class="nav-dropdown-menu">
-          <li><a href="/#about" class="dropdown-item">About</a></li>
-          <li><a href="/#events" class="dropdown-item">Events</a></li>
-          <li><a href="/#sponsors" class="dropdown-item">Sponsors</a></li>
-          <li><a href="/#team" class="dropdown-item">Team</a></li>
-          <li><a href="/#alumni" class="dropdown-item">Alumni</a></li>
-        </ul>
-      </li>
-      <li class="nav-dropdown">
-        <a href="/education" class="nav-link">Education</a>
-        <ul class="nav-dropdown-menu">
-          <li><a href="/education#decal" class="dropdown-item">Current DeCal</a></li>
-          <li><a href="/education#past-decals" class="dropdown-item">Past DeCals</a></li>
-          <li><a href="/education#library" class="dropdown-item">Library</a></li>
-          <li><a href="/education#articles" class="dropdown-item">Articles</a></li>
-          <li><a href="/education#tutorials" class="dropdown-item">Tutorials</a></li>
-        </ul>
-      </li>
-      <li class="nav-dropdown">
-        <a href="/research" class="nav-link">Research</a>
-        <ul class="nav-dropdown-menu">
-          <li><a href="/research#current" class="dropdown-item">Current</a></li>
-          <li><a href="/research#complete" class="dropdown-item">Completed</a></li>
-        </ul>
-      </li>
-      <li><a href="/opportunities" class="nav-link">Opportunities</a></li>
-      <li><a href="/sponsor-us" class="nav-link">Sponsor Us</a></li>
-      <li><a href="/fa26decal" class="nav-link">DeCal</a></li>
-      <li>
-        <a href="https://eqcbbwwzsk.zite.so" class="btn-nav" target="_blank" rel="noopener">Join</a>
-      </li>
-    </ul>
-  </div>
-
-  <div id="mobile-menu" class="hidden">
-    <ul>
-      <li><a href="/">Home</a></li>
-      <li><a href="/education">Education</a></li>
-      <li><a href="/research">Research</a></li>
-      <li><a href="/opportunities">Opportunities</a></li>
-      <li><a href="/sponsor-us">Sponsor Us</a></li>
-      <li><a href="/fa26decal">DeCal</a></li>
-      <li class="mobile-join">
-        <a href="https://eqcbbwwzsk.zite.so" target="_blank" rel="noopener">Join →</a>
-      </li>
-    </ul>
-  </div>
-</nav>
-
-<script>
-  (function () {
-    var toggle = document.getElementById('nav-toggle');
-    var menu = document.getElementById('mobile-menu');
-    var iconOpen = document.getElementById('nav-icon-open');
-    var iconClose = document.getElementById('nav-icon-close');
-    if (!toggle || !menu) return;
-
-    function setOpen(open) {
-      menu.classList.toggle('hidden', !open);
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (iconOpen) iconOpen.classList.toggle('hidden', open);
-      if (iconClose) iconClose.classList.toggle('hidden', !open);
-    }
-
-    toggle.addEventListener('click', function () {
-      setOpen(menu.classList.contains('hidden'));
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
-        setOpen(false);
-        toggle.focus();
-      }
-    });
-
-    menu.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('a[href]')) setOpen(false);
-    });
-
-    var page = (location.pathname.split('/').filter(Boolean).pop() || '').replace(/\.html$/i, '');
-    document.querySelectorAll('#main-nav a[href]').forEach(function (a) {
-      var raw = a.getAttribute('href').split('#')[0];
-      if (/^https?:/i.test(raw)) return;
-      var target = raw.replace(/^\/|\.html$/gi, '');
-      if ((target === '' && page === '') || (target !== '' && target === page)) {
-        a.classList.add('is-current');
-      }
-    });
-  })();
-</script>
+<header class="masthead">
+  <img src="/images/golden-gate/golden-gate-logo-240.png" alt="Golden Gate Quantum Hackathon" width="240" height="216">
+</header>
 
 <canvas id="atom-stage" aria-hidden="true"></canvas>
 
@@ -857,14 +487,14 @@
     <div class="slot" data-form="bridge" aria-hidden="true"><noscript><img src="/images/golden-gate/golden-gate-mark-glow-dark.svg" alt=""></noscript></div>
     <div class="col">
       <h1 id="hero-h"><span>Golden Gate</span><span>Quantum</span><span>Hackathon</span></h1>
-      <p class="hero__lead">Spend a weekend building quantum algorithms, hardware simulations and software tools with faculty and industry mentors at UC Berkeley.</p>
+      <p class="hero__lead">Spend a weekend building quantum algorithms, hardware simulations and software tools with faculty and industry mentors from UC Berkeley and various leading institutions in quantum information.</p>
       <div class="actions">
         <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLScHmvY-wblLQMrRb07fVh36XC0QCTCuCAoYZIC4ftN-pTtzUw/viewform" target="_blank" rel="noopener">Register</a>
         <a class="link" href="#tracks">See the tracks</a>
       </div>
     </div>
     <ul class="facts" aria-label="Event details">
-      <li>UC Berkeley</li>
+      <li>San Francisco</li>
       <li>Date TBA</li>
       <li>In-person weekend</li>
       <li>Free for accepted students</li>
@@ -872,11 +502,12 @@
   </section>
 
   <section class="section layout-right" id="overview" aria-labelledby="overview-h">
-    <div class="slot" data-form="array" aria-hidden="true">
+    <div class="slot" data-form="array">
+      <p class="caption">Image inspired by <a href="https://arxiv.org/abs/2403.12021" target="_blank" rel="noopener">Manetsch et al., “A tweezer array with 6100 highly coherent atomic qubits”</a> (Caltech, 2025).</p>
     </div>
     <div class="col">
       <h2 id="overview-h">No qubit experience required</h2>
-      <p class="prose">Open to <b>UC Berkeley and Bay Area college students</b>. CS, physics, math and engineering students work alongside mentors, so a first circuit is a fine place to start. <b>Registration opens soon</b>: apply with a team, or find one at kickoff.</p>
+      <p class="prose">Open registration for anyone <b>genuinely interested in quantum information</b>. Accepted participants work alongside mentors, so a first circuit is a fine place to start. <b>Registration opens soon</b>: apply with a team, or find one at kickoff.</p>
       <div class="actions">
         <a class="link" href="/education">Explore QC@B education</a>
       </div>
@@ -909,7 +540,8 @@
     </div>
   </section>
 
-  <div class="divider" data-form="chain" aria-hidden="true"></div>
+  <div class="divider" data-form="circuit">
+  </div>
 
   <section class="section statement" id="qcb" aria-labelledby="qcb-h">
     <div class="slot" data-form="campanile" aria-hidden="true">
@@ -954,47 +586,18 @@
     <div class="col">
       <h2 id="faq-h">Questions</h2>
       <div class="faq">
-        <details><summary>Who can join the hackathon?</summary><p>UC Berkeley students and Bay Area university builders.</p></details>
-        <details><summary>Do I need quantum experience?</summary><p>No. CS, physics, math, and engineering students are welcome, and mentors help teams get started.</p></details>
+        <details><summary>Who can join the hackathon?</summary><p>Anyone with strong interest in quantum information.</p></details>
+        <details><summary>Do I need quantum experience?</summary><p>No. Bring your interest and curiosity, and mentors will help teams get started.</p></details>
         <details><summary>How do teams work?</summary><p>Bring a team or form one at kickoff.</p></details>
         <details><summary>What does it cost?</summary><p>Participation is free for accepted students.</p></details>
         <details><summary>How can companies sponsor?</summary><p>Read the <a href="/sponsor-us">sponsorship details</a> or email <a href="mailto:contact@qcb.berkeley.edu">contact@qcb.berkeley.edu</a>.</p></details>
       </div>
+      <div class="actions">
+        <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLScHmvY-wblLQMrRb07fVh36XC0QCTCuCAoYZIC4ftN-pTtzUw/viewform" target="_blank" rel="noopener">Register</a>
+      </div>
     </div>
   </section>
 </main>
-
-<footer class="site-footer">
-  <div class="site-footer__inner">
-    <div>
-      <p class="site-footer__title">Quantum Computing @ Berkeley</p>
-      <p>2495 Bancroft Ext<br>Berkeley, CA 94720</p>
-      <p style="margin-top:0.5rem">
-        <a href="mailto:contact@qcb.berkeley.edu" class="site-footer__link">contact@qcb.berkeley.edu</a>
-      </p>
-    </div>
-    <div class="site-footer__legal">
-      <p class="site-footer__copy">&copy; 2026 QCB — All Rights Reserved</p>
-      <p>We are a student group acting independently of the University of California. We take full responsibility for our organization and this web site.</p>
-    </div>
-    <div class="site-footer__meta">
-      <a href="https://www.ocf.berkeley.edu" target="_blank" rel="noopener" class="site-footer__ocf">
-        <img src="https://www.ocf.berkeley.edu/hosting-logos/ocf-hosted-penguin-dark.svg" alt="Hosted by the OCF" width="88" height="32" loading="lazy" style="height:32px;width:auto;">
-      </a>
-      <div class="site-footer__socials">
-        <a href="https://www.facebook.com/qcberkeley/" target="_blank" rel="noopener" aria-label="Facebook">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.5 1h-13A.5.5 0 0 0 1 1.5v13a.5.5 0 0 0 .5.5h7v-5.4H6.7V7.5h1.8V5.9c0-1.8 1.1-2.8 2.7-2.8.8 0 1.4.1 1.6.1v1.9h-1.1c-.9 0-1.1.4-1.1 1v1.4h2.1l-.3 2.1h-1.8V15h3.9a.5.5 0 0 0 .5-.5v-13a.5.5 0 0 0-.5-.5Z"/></svg>
-        </a>
-        <a href="https://www.linkedin.com/company/qcberkeley/" target="_blank" rel="noopener" aria-label="LinkedIn">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.5 1h-13A.5.5 0 0 0 1 1.5v13a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-13a.5.5 0 0 0-.5-.5ZM5.2 13H3.1V6.4h2.1V13ZM4.1 5.5a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4ZM13 13h-2.1V9.7c0-.8 0-1.8-1.1-1.8s-1.3.9-1.3 1.7V13H6.4V6.4h2v.9h.1c.3-.5 1-1.1 2-1.1 2.1 0 2.5 1.4 2.5 3.2V13Z"/></svg>
-        </a>
-        <a href="mailto:contact@qcb.berkeley.edu" aria-label="Email">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.5 1h-13A.5.5 0 0 0 1 1.5v13a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-13a.5.5 0 0 0-.5-.5ZM13.5 4.2 8 8.3 2.5 4.2V3.5h11v.7ZM2.5 5.8 7.5 9.5a.8.8 0 0 0 1 0l5-3.7v6.7h-11V5.8Z"/></svg>
-        </a>
-      </div>
-    </div>
-  </div>
-</footer>
 
 <script type="module" src="/assets/golden-gate-atoms.js"></script>
 </body>
