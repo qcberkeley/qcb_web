@@ -33,16 +33,6 @@ function mulberry32(seed) {
   };
 }
 
-function inPoly(poly, x, y) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 /* Collects points in design units (scale U, offset ox/oy) spaced `sp` px apart. */
 function builder(sp, U = 1, ox = 0, oy = 0) {
   const pts = [];
@@ -101,21 +91,7 @@ function builder(sp, U = 1, ox = 0, oy = 0) {
       for (let x = x0; x <= x1; x += step) if (inside(x, y)) add(x, y, col(c, x, y), a, s);
     }
   };
-  const star = (cx, cy, r1, r2, rin, c, a = 1) => {
-    const poly = [];
-    for (let k = 0; k < 16; k++) {
-      const ang = (k * Math.PI) / 8 - Math.PI / 2;
-      const rr = k % 4 === 0 ? r1 : k % 2 === 0 ? r2 : rin;
-      poly.push([cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr]);
-    }
-    poly.forEach((p, k) => {
-      const q = poly[(k + 1) % poly.length];
-      line(p[0], p[1], q[0], q[1], c, a, 0.85, 0.9);
-    });
-    fill((x, y) => inPoly(poly, x, y), cx - r1, cy - r1, cx + r1, cy + r1,
-      (x, y) => mix(GOLD, ROSE, Math.min(1, Math.hypot(x - cx, y - cy) / r1)), a * 0.85, 0.8, 1.05);
-  };
-  return { pts, add, line, curve, rect, ring, fill, star };
+  return { pts, add, line, curve, rect, ring, fill };
 }
 
 /* ── Formations ──────────────────────────────────────────────────── */
@@ -193,9 +169,22 @@ function genBridge(w, h, sp) {
     });
   }
 
-  B.star(0, -140, 65, 39, 14, GOLD);
-  B.star(-402, -118, 15, 6, 4, ROSE);
-  B.star(394, -92, 12, 5, 3.5, GOLD);
+  // Precessing spins: a particle, its precession cone and a moment arrow through it.
+  for (const [cx, cy, L, c, dir, ph] of [[0, -142, 80, GOLD, 1, 0], [-402, -104, 38, ROSE, 1, 2.1], [394, -84, 34, MINT, -1, 4.2]]) {
+    const th = 0.42;
+    const flat = 0.3;
+    const rim = cy - dir * L * Math.cos(th);
+    B.ring(cx, cy, L * 0.2, c, 0.75, 0.8, 0.9);
+    B.add(cx, cy, mix(WHITE, c, 0.4), 1.2, L > 50 ? 2.6 : 1.9);
+    B.curve((t) => cx + Math.cos(t) * L * Math.sin(th), (t) => rim + Math.sin(t) * L * Math.sin(th) * flat,
+      0, Math.PI * 2, c, 0.6, 0.8, 1.2);
+    const spin = { cx, cy, L, th, flat, dir, ph };
+    const n = Math.max(5, Math.round((L * 1.45 * U) / (sp * 0.7)));
+    for (let i = 0; i <= n; i++) B.add(cx, cy, c, 1, 1, { ...spin, t: 'shaft', u: -0.45 + (1.45 * i) / n });
+    for (let k = 1; k <= 4; k++) {
+      for (const side of [-1, 1]) B.add(cx, cy, c, 1, 1, { ...spin, t: 'head', k, side });
+    }
+  }
   B.add(-438, -82, ROSE, 0.9, 1.1);
   B.add(412, -28, MINT, 0.9, 1.1);
   // A tilted, grazing orbit as on the event mark.
@@ -209,6 +198,29 @@ function genBridge(w, h, sp) {
     B.add(x, 67, WHITE, 1, 1.05);
   }
   return B.pts;
+}
+
+function dynBridge(f, T) {
+  const { U, oy, step } = f.meta;
+  for (const { i, d } of f.dyn) {
+    const phi = d.ph + T * 1.15;
+    const vx = Math.sin(d.th) * Math.cos(phi) * d.L;
+    const vy = -d.dir * Math.cos(d.th) * d.L + Math.sin(d.th) * Math.sin(phi) * d.flat * d.L;
+    let x = d.cx + vx;
+    let y = d.cy + vy;
+    if (d.t === 'shaft') {
+      x = d.cx + vx * d.u;
+      y = d.cy + vy * d.u;
+    } else {
+      const len = Math.hypot(vx, vy);
+      const back = d.k * step;
+      x -= (vx / len) * back + (vy / len) * d.side * back * 0.62;
+      y -= (vy / len) * back - (vx / len) * d.side * back * 0.62;
+    }
+    f.lx[i] = x * U;
+    f.ly[i] = y * U + oy;
+    f.a[i] = 0.82 + 0.22 * Math.sin(phi);
+  }
 }
 
 function genSphere(w, h, sp) {
@@ -430,30 +442,111 @@ function genFringes(w, h, sp, rand) {
   return B.pts;
 }
 
-function genChain(w, h, sp) {
+/* Gate letters as strokes in a [-1, 1] box. */
+const GLYPHS = {
+  H: [[-1, -1, -1, 1], [1, -1, 1, 1], [-1, 0, 1, 0]],
+  X: [[-1, -1, 1, 1], [1, -1, -1, 1]],
+  Z: [[-1, -1, 1, -1], [1, -1, -1, 1], [-1, 1, 1, 1]],
+  0: [[-0.7, -1, 0.7, -1], [0.7, -1, 0.7, 1], [0.7, 1, -0.7, 1], [-0.7, 1, -0.7, -1]],
+  ψ: [[0, -1.2, 0, 1], [-0.85, -0.85, -0.85, -0.1], [-0.85, -0.1, -0.35, 0.3], [-0.35, 0.3, 0.35, 0.3],
+    [0.35, 0.3, 0.85, -0.1], [0.85, -0.1, 0.85, -0.85]],
+};
+
+function circuitGeometry(w, h, sp) {
+  const half = (w * 0.94) / 2;
+  const gap = Math.min(h * 0.27, 56);
+  const pitch = (2 * half) / 9;
+  const box = Math.min(Math.max(sp * 7, gap * 0.72), pitch * 0.72);
+  return { half, gap, pitch, box };
+}
+
+/* Quantum teleportation: |ψ⟩ on the top qubit is rebuilt on the bottom one
+   from a shared Bell pair and two classical bits. */
+function genCircuit(w, h, sp) {
   const B = builder(sp);
-  const span = (w * 0.94) / 2;
-  const sag = Math.min(h * 0.35, 70);
-  const top = -sag / 2 - 10;
-  const deck = top + sag + 26;
-  const y = (x) => top + sag * (1 - (x / span) ** 2);
-  for (const off of [0, 4]) {
-    B.curve((t) => t, (t) => y(t) + off, -span, span, (t) => mix(GOLD, ROSE, 1 - Math.abs(t) / span), 1, 0.9, 0.95);
-  }
-  B.line(-span, deck, span, deck, MINT, 0.75, 0.85);
-  for (let x = -span + 18; x < span; x += 18) B.line(x, y(x) + 8, x, deck - 3, WHITE, 0.32, 0.7, 1.2);
-  for (const sgn of [-1, 1]) B.line(sgn * span, top - 16, sgn * span, deck + 14, GOLD, 0.9, 0.9);
+  const { half, gap, pitch, box } = circuitGeometry(w, h, sp);
+  const gh = box * 0.25;
+  const X = (c) => -half + (c + 0.5) * pitch;
+  const Y = (q) => (q - 1) * gap;
+  const clear = box / 2 + sp;
+  const ketEdge = gh * 2.4;
+
+  const glyph = (key, cx, cy, c) => {
+    for (const [ax, ay, bx, by] of GLYPHS[key]) B.line(cx + ax * gh * 0.8, cy + ay * gh, cx + bx * gh * 0.8, cy + by * gh, c, 1.05, 0.8, 0.85);
+  };
+  const ket = (key, cx, cy, c) => {
+    B.line(cx - gh * 1.5, cy - gh * 1.25, cx - gh * 1.5, cy + gh * 1.25, WHITE, 0.8, 0.8, 0.85);
+    glyph(key, cx, cy, c);
+    B.line(cx + gh * 1.2, cy - gh * 1.25, cx + gh * 1.9, cy, WHITE, 0.8, 0.8, 0.85);
+    B.line(cx + gh * 1.9, cy, cx + gh * 1.2, cy + gh * 1.25, WHITE, 0.8, 0.8, 0.85);
+  };
+  const gate = (key, cx, cy, c) => {
+    B.rect(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2, c, 0.5, 0.72);
+    glyph(key, cx, cy, c);
+  };
+  const meter = (cx, cy) => {
+    const r = box * 0.3;
+    B.rect(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2, WHITE, 0.5, 0.72);
+    B.curve((t) => cx + Math.cos(t) * r, (t) => cy + box * 0.2 - Math.sin(t) * r, 0, Math.PI, WHITE, 0.95, 0.8, 0.9);
+    B.line(cx, cy + box * 0.2, cx + box * 0.2, cy - box * 0.22, WHITE, 0.95, 0.8, 0.9);
+  };
+  const cnot = (cx, control, target) => {
+    const r = box * 0.3;
+    const yt = Y(target);
+    B.add(cx, Y(control), MINT, 1.2, 1.9);
+    B.ring(cx, yt, r, MINT, 1, 0.8, 0.85);
+    B.line(cx - r, yt, cx + r, yt, MINT, 1, 0.8, 0.85);
+    B.line(cx, Y(control), cx, yt + Math.sign(target - control) * r, MINT, 1, 0.8, 0.85);
+  };
+  const wire = (q, x0, x1) => B.line(x0, Y(q), x1, Y(q), WHITE, 0.34, 0.7);
+  const classical = (x0, y0, x1, y1) => {
+    const o = sp * 0.75;
+    for (const s of [-1, 1]) {
+      const dx = x0 === x1 ? s * o : 0;
+      const dy = y0 === y1 ? s * o : 0;
+      B.line(x0 + dx, y0 + dy, x1 + dx, y1 + dy, WHITE, 0.3, 0.65);
+    }
+  };
+
+  ket('ψ', X(0), Y(0), ROSE);
+  ket('0', X(0), Y(1), WHITE);
+  ket('0', X(0), Y(2), WHITE);
+  ket('ψ', X(8), Y(2), ROSE);
+
+  wire(0, X(0) + ketEdge, X(4) - clear);
+  wire(0, X(4) + clear, X(5) - clear);
+  wire(1, X(0) + ketEdge, X(1) - clear);
+  wire(1, X(1) + clear, X(5) - clear);
+  wire(2, X(0) + ketEdge, X(6) - clear);
+  wire(2, X(6) + clear, X(7) - clear);
+  wire(2, X(7) + clear, X(8) - ketEdge);
+
+  gate('H', X(1), Y(1), GOLD);
+  cnot(X(2), 1, 2);
+  cnot(X(3), 0, 1);
+  gate('H', X(4), Y(0), GOLD);
+  meter(X(5), Y(0));
+  meter(X(5), Y(1));
+
+  classical(X(5) + box / 2, Y(1), X(6), Y(1));
+  classical(X(6), Y(1), X(6), Y(2) - box / 2);
+  classical(X(5) + box / 2, Y(0), X(7), Y(0));
+  classical(X(7), Y(0), X(7), Y(2) - box / 2);
+  B.add(X(6), Y(1), WHITE, 1, 1.5);
+  B.add(X(7), Y(0), WHITE, 1, 1.5);
+  gate('X', X(6), Y(2), ROSE);
+  gate('Z', X(7), Y(2), ROSE);
   return B.pts;
 }
 
 const KINDS = {
-  bridge: { gen: genBridge, k: 0.55, drift: -0.07 },
+  bridge: { gen: genBridge, k: 0.55, drift: -0.07, dyn: dynBridge },
   array: { gen: genArray, k: 0.5, drift: 0.05 },
   sphere: { gen: genSphere, k: 0.42, drift: -0.08, dyn: dynSphere },
   campanile: { gen: genCampanile, k: 0.38, drift: 0.05, dyn: dynClock },
   rings: { gen: genRings, k: 0.5, drift: -0.06, dyn: dynRings },
   fringes: { gen: genFringes, divider: true },
-  chain: { gen: genChain, divider: true },
+  circuit: { gen: genCircuit, divider: true },
 };
 
 /* Ranks points left to right, pads to N with invisible spares, packs typed arrays. */
@@ -646,8 +739,16 @@ function initStage() {
     forms = raw.map(({ el, kind, rect, h, pts }) => {
       const f = pack(pts, N, rand, sp);
       const size = Math.min(rect.w, h);
-      Object.assign(f, { el, kind, rect, meta: {} });
-      if (kind.gen === genSphere) {
+      Object.assign(f, { el, kind, rect, meta: {}, caption: el.querySelector('.caption') });
+      if (kind.gen === genBridge) {
+        const U = Math.min(rect.w / 1010, h / 470);
+        f.meta = { U, oy: 41 * U, step: (sp * 0.85) / U };
+      } else if (kind.gen === genArray) {
+        f.meta = { r: size * 0.445 };
+      } else if (kind.gen === genCircuit) {
+        const { gap, box } = circuitGeometry(rect.w, h, sp);
+        f.meta = { r: gap + box / 2 };
+      } else if (kind.gen === genSphere) {
         f.meta = { r: size * 0.38, base: sp * 1.2, tipR: sp * 2.2 };
       } else if (kind.gen === genRings) {
         f.meta = { rho: size * 0.29, tube: size * .026, base: sp * 1.2 };
@@ -769,6 +870,19 @@ function initStage() {
     if (reduced || A !== forms[0] || introP >= 1) introDone = true;
     const pi = introDone ? null : place(intro);
     if (reduced) for (const f of forms) if (f.kind.dyn === dynClock) dynClock(f);
+    for (const f of forms) {
+      if (!f.caption) continue;
+      const progress = reduced ? Math.round(u) : u;
+      const weight = f === A ? 1 - progress : f === B ? progress : 0;
+      const opacity = smooth(clamp01((weight - 0.75) * 4));
+      f.caption.style.opacity = opacity;
+      f.caption.style.visibility = opacity ? 'visible' : 'hidden';
+      if (!opacity) continue;
+      const pos = f === A ? pa : pb;
+      const dx = pos.cx - f.rect.x - f.rect.w / 2;
+      const dy = pos.cy - (f.rect.y + f.rect.h / 2 - s) + f.meta.r * pos.sc;
+      f.caption.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
     const scroll = window.scrollY;
     const visible = shields.filter(rect => rect.y + rect.h > scroll - 40 && rect.y < scroll + vh + 40);
     let count = 0;
