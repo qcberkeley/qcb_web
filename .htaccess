@@ -42,7 +42,8 @@ RewriteRule ^(.+?)\.+/?$ /$1 [R=301,L]
 
 # 301 Redirect /events or /events/ to /#events
 RewriteRule ^events/?$ /#events [R=301,NE,L]
-RewriteRule ^golden-gate(?:\.html)?/?$ /events/golden-gate [R=301,NC,L]
+RewriteRule ^events/golden-gate(?:\.html)?/?$ https://goldengatequantum.org/ [R=301,NC,L]
+RewriteRule ^golden-gate(?:\.html)?/?$ https://goldengatequantum.org/ [R=301,NC,L]
 
 # 301 Redirect asset subdirectories to their respective parent pages
 RewriteRule ^courseware/?$ /education#library [R=301,NE,L]
